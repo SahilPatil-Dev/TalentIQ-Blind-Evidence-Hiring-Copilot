@@ -185,3 +185,12 @@ class FairnessRun(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+# --------------------------------------------------------------------------
+# AI usage per day (keeps the free Groq quota safe)
+# --------------------------------------------------------------------------
+class AiUsage(models.Model):
+    day = models.DateField(unique=True)
+    calls = models.PositiveIntegerField(default=0)
+    tokens = models.PositiveIntegerField(default=0)

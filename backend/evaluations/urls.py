@@ -22,6 +22,7 @@ from . import account_views, admin_views, views
 
 urlpatterns = [
     path("health/", views.health, name="health"),
+    path("ai/status/", views.ai_status, name="ai-status"),
     path("jobs/", views.jobs, name="jobs"),
     path("jobs/<int:job_id>/", views.job_detail, name="job-detail"),
     path(

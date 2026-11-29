@@ -8,7 +8,10 @@
  */
 import Link from "next/link";
 import { Icon } from "./Icon";
+import { Reveal } from "./Reveal";
+import { Scene3D } from "./Scene3D";
 import { Brand } from "./Sidebar";
+import { Tilt } from "./Tilt";
 
 export function Landing() {
   return (
@@ -32,6 +35,7 @@ export function Landing() {
     <section className="lp-hero">
       <div className="lp-blob lp-blob-a"></div>
       <div className="lp-blob lp-blob-b"></div>
+      <Scene3D className="lp-canvas" />
       <div className="lp-wrap lp-hero-in">
         <div className="lp-hero-copy">
           <span className="lp-eyebrow"><i className="live-dot"></i> Blind, evidence-led hiring</span>
@@ -48,8 +52,10 @@ export function Landing() {
           </ul>
         </div>
 
-        <div className="lp-stage" aria-hidden="true">
-          <div className="lp-resume">
+        <Tilt className="lp-stage" max={9}>
+          <div className="lp-plate lp-plate-2" aria-hidden="true"></div>
+          <div className="lp-plate lp-plate-1" aria-hidden="true"></div>
+          <div className="lp-resume z2" aria-hidden="true">
             <div className="lp-resume-top">
               <span className="lp-avatar"></span>
               <div className="lp-who">
@@ -63,14 +69,14 @@ export function Landing() {
             <p className="lp-text"><span className="lp-quote q2">Developed AI agents with LangGraph and RAG.</span></p>
             <p className="lp-text lp-dim">Enjoys hiking and chess.</p>
           </div>
-          <div className="lp-score">
+          <div className="lp-score z3" aria-hidden="true">
             <div className="lp-ring"><span>87</span></div>
             <small>Score by Python</small>
           </div>
-          <span className="lp-float lp-f1"><Icon name="eyeOff" size={14} /> Name sealed</span>
-          <span className="lp-float lp-f2"><Icon name="check" size={14} /> Quote verified +40</span>
-          <span className="lp-float lp-f3"><Icon name="check" size={14} /> Quote verified +35</span>
-        </div>
+          <span className="lp-float lp-f1 z3"><Icon name="eyeOff" size={14} /> Name sealed</span>
+          <span className="lp-float lp-f2 z3"><Icon name="check" size={14} /> Quote verified +40</span>
+          <span className="lp-float lp-f3 z3"><Icon name="check" size={14} /> Quote verified +35</span>
+        </Tilt>
       </div>
     </section>
 
@@ -85,33 +91,33 @@ export function Landing() {
 
     <section className="lp-section" id="how">
       <div className="lp-wrap">
-        <div className="lp-head"><span className="lp-kicker">How it works</span><h2>From résumé to ranked shortlist in four steps</h2></div>
+        <Reveal className="lp-head"><span className="lp-kicker">How it works</span><h2>From résumé to ranked shortlist in four steps</h2></Reveal>
         <ol className="lp-steps">
-          <li><span className="lp-n">1</span><h3>Hide identity</h3><p>Name, email, phone, university and pronouns are removed and locked away, encrypted.</p></li>
-          <li><span className="lp-n">2</span><h3>Find evidence</h3><p>The AI quotes the sentence that proves each skill on your rubric.</p></li>
-          <li><span className="lp-n">3</span><h3>Verify quotes</h3><p>Python checks every quote exists in the résumé. Invented claims earn nothing.</p></li>
-          <li><span className="lp-n">4</span><h3>You decide</h3><p>Python adds up the score. You shortlist or archive, and say why.</p></li>
+          <Reveal as="li" delay={0}><span className="lp-n">1</span><h3>Hide identity</h3><p>Name, email, phone, university and pronouns are removed and locked away, encrypted.</p></Reveal>
+          <Reveal as="li" delay={90}><span className="lp-n">2</span><h3>Find evidence</h3><p>The AI quotes the sentence that proves each skill on your rubric.</p></Reveal>
+          <Reveal as="li" delay={180}><span className="lp-n">3</span><h3>Verify quotes</h3><p>Python checks every quote exists in the résumé. Invented claims earn nothing.</p></Reveal>
+          <Reveal as="li" delay={270}><span className="lp-n">4</span><h3>You decide</h3><p>Python adds up the score. You shortlist or archive, and say why.</p></Reveal>
         </ol>
       </div>
     </section>
 
     <section className="lp-section lp-tint" id="features">
       <div className="lp-wrap">
-        <div className="lp-head"><span className="lp-kicker">Features</span><h2>Built so the proof does the talking</h2></div>
+        <Reveal className="lp-head"><span className="lp-kicker">Features</span><h2>Built so the proof does the talking</h2></Reveal>
         <div className="lp-grid">
-          <article className="lp-card"><span className="lp-ic"><Icon name="eyeOff" size={22} /></span><h3>Blind by default</h3><p>The AI only ever sees redacted text, so a name or a school cannot sway the result.</p></article>
-          <article className="lp-card"><span className="lp-ic"><Icon name="file" size={22} /></span><h3>Quote or no points</h3><p>Each point links to an exact sentence. Weak or missing evidence is shown honestly.</p></article>
-          <article className="lp-card"><span className="lp-ic"><Icon name="check" size={22} /></span><h3>Maths, not mood</h3><p>Scores are plain arithmetic, so the same résumé always gets the same score.</p></article>
-          <article className="lp-card"><span className="lp-ic"><Icon name="users" size={22} /></span><h3>People decide</h3><p>Nothing is shortlisted or rejected automatically. Every decision needs a written reason.</p></article>
-          <article className="lp-card"><span className="lp-ic"><Icon name="unlock" size={22} /></span><h3>Audited reveal</h3><p>Identity opens only after a shortlist, with a reason. Who, when and why are logged.</p></article>
-          <article className="lp-card"><span className="lp-ic"><Icon name="scale" size={22} /></span><h3>Fairness tested</h3><p>Swap names, schools and pronouns on one résumé and prove the score does not move.</p></article>
+          <Reveal delay={0}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="eyeOff" size={22} /></span><h3>Blind by default</h3><p>The AI only ever sees redacted text, so a name or a school cannot sway the result.</p></Tilt></Reveal>
+          <Reveal delay={80}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="file" size={22} /></span><h3>Quote or no points</h3><p>Each point links to an exact sentence. Weak or missing evidence is shown honestly.</p></Tilt></Reveal>
+          <Reveal delay={160}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="check" size={22} /></span><h3>Maths, not mood</h3><p>Scores are plain arithmetic, so the same résumé always gets the same score.</p></Tilt></Reveal>
+          <Reveal delay={0}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="users" size={22} /></span><h3>People decide</h3><p>Nothing is shortlisted or rejected automatically. Every decision needs a written reason.</p></Tilt></Reveal>
+          <Reveal delay={80}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="unlock" size={22} /></span><h3>Audited reveal</h3><p>Identity opens only after a shortlist, with a reason. Who, when and why are logged.</p></Tilt></Reveal>
+          <Reveal delay={160}><Tilt as="article" className="lp-card" max={7}><span className="lp-ic"><Icon name="scale" size={22} /></span><h3>Fairness tested</h3><p>Swap names, schools and pronouns on one résumé and prove the score does not move.</p></Tilt></Reveal>
         </div>
       </div>
     </section>
 
     <section className="lp-section">
       <div className="lp-wrap">
-        <div className="lp-head"><span className="lp-kicker">The difference</span><h2>Usual screening vs TalentIQ</h2></div>
+        <Reveal className="lp-head"><span className="lp-kicker">The difference</span><h2>Usual screening vs TalentIQ</h2></Reveal>
         <div className="lp-compare">
           <div className="lp-col lp-before">
             <h3>Usual screening</h3>
@@ -148,7 +154,7 @@ export function Landing() {
             <li><Icon name="clipboard" size={18} /><span><b>Compliance review</b> of live controls and open to-dos</span></li>
           </ul>
         </div>
-        <div className="lp-log" aria-hidden="true">
+        <Tilt className="lp-log" max={6}>
           <div className="lp-log-row"><code>application.shortlist</code><span>recruiter</span><em>a41f…9c2</em></div>
           <div className="lp-link"></div>
           <div className="lp-log-row hot"><code>identity.reveal</code><span>&ldquo;Book the interview&rdquo;</span><em>7be0…d15</em></div>
@@ -156,23 +162,24 @@ export function Landing() {
           <div className="lp-log-row"><code>key.rotate</code><span>admin</span><em>c9d3…41a</em></div>
           <div className="lp-link"></div>
           <div className="lp-log-row"><code>retention.run</code><span>12 deleted</span><em>52aa…e07</em></div>
-        </div>
+        </Tilt>
       </div>
     </section>
 
     <section className="lp-section" id="roles">
       <div className="lp-wrap">
-        <div className="lp-head"><span className="lp-kicker">Roles</span><h2>The right access for each person</h2></div>
+        <Reveal className="lp-head"><span className="lp-kicker">Roles</span><h2>The right access for each person</h2></Reveal>
         <div className="lp-roles">
-          <article><h3>Administrator</h3><p>Users, keys, retention and deletion.</p></article>
-          <article><h3>Recruiter</h3><p>Create roles, upload résumés, decide, reveal.</p></article>
-          <article><h3>Reviewer</h3><p>Read-only blind review of candidates.</p></article>
-          <article><h3>Auditor</h3><p>Audit log, fairness and compliance. No candidate data.</p></article>
+          <Reveal as="article" delay={0}><h3>Administrator</h3><p>Users, keys, retention and deletion.</p></Reveal>
+          <Reveal as="article" delay={80}><h3>Recruiter</h3><p>Create roles, upload résumés, decide, reveal.</p></Reveal>
+          <Reveal as="article" delay={160}><h3>Reviewer</h3><p>Read-only blind review of candidates.</p></Reveal>
+          <Reveal as="article" delay={240}><h3>Auditor</h3><p>Audit log, fairness and compliance. No candidate data.</p></Reveal>
         </div>
       </div>
     </section>
 
     <section className="lp-final">
+      <Scene3D variant="dark" className="lp-canvas" density={90} />
       <div className="lp-wrap lp-final-in">
         <h2>See the evidence before the name.</h2>
         <p>Create an account and try the sample role with fictional candidates.</p>

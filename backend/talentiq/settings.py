@@ -4,7 +4,7 @@ Django settings for TalentIQ.
 HOW THIS FILE WORKS
 -------------------
 Anything that changes between your laptop and a real server (secret keys, the
-database, the Mistral API key, which website may call the API) is read from
+database, the Groq API key, which website may call the API) is read from
 ENVIRONMENT VARIABLES. That way the exact same code runs:
   * on your laptop      -> values come from the `.env` file (loaded just below)
   * in Docker           -> values come from docker-compose.yml
@@ -107,11 +107,11 @@ REST_FRAMEWORK = {
     # Everything needs a signed-in user unless a view says otherwise (see auth.py).
     "DEFAULT_AUTHENTICATION_CLASSES": ["evaluations.auth.TokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    # Protect your Mistral credits and the login form from guessing.
+    # Protect your AI credits and the login form from guessing.
     # On Render there is one proxy in front of us, so NUM_PROXIES=1 there.
     "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "0")),
     "DEFAULT_THROTTLE_RATES": {
-        "upload": os.getenv("UPLOAD_RATE_LIMIT", "30/hour"),  # per signed-in user
+        "upload": os.getenv("UPLOAD_RATE_LIMIT", "150/hour"),  # per signed-in user
         "auth": os.getenv("AUTH_RATE_LIMIT", "20/hour"),      # login + register, per IP
     },
 }
@@ -147,16 +147,25 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 # --------------------------------------------------------------------------
-# Mistral AI (Codestral) settings
+# Groq AI settings (free tier)
 # --------------------------------------------------------------------------
-# Leave MISTRAL_API_KEY empty and the app still works using simple local
+# Leave GROQ_API_KEY empty and the app still works using simple local
 # keyword matching, so you can demo it without any AI key.
-MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
-MISTRAL_MODEL = os.getenv("MISTRAL_MODEL", "codestral-2508")
-MISTRAL_API_URL = os.getenv(
-    "MISTRAL_API_URL", "https://api.mistral.ai/v1/chat/completions"
-)
-MISTRAL_TIMEOUT = int(os.getenv("MISTRAL_TIMEOUT", "60"))  # seconds
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+# Tried in order if the main model is retired or unavailable.
+GROQ_FALLBACK_MODELS = os.getenv("GROQ_FALLBACK_MODELS", "openai/gpt-oss-20b,llama-3.3-70b-versatile")
+GROQ_API_URL = os.getenv("GROQ_API_URL", "https://api.groq.com/openai/v1/chat/completions")
+GROQ_TIMEOUT = int(os.getenv("GROQ_TIMEOUT", "60"))  # seconds
+# Keeps each request small: fewer tokens per call = more resumes per free minute/day.
+GROQ_MAX_RESUME_CHARS = int(os.getenv("GROQ_MAX_RESUME_CHARS", "12000"))
+# Our own safety budget, set well under Groq's free allowance. Past it we use local matching.
+GROQ_DAILY_CALL_LIMIT = int(os.getenv("GROQ_DAILY_CALL_LIMIT", "400"))
+GROQ_DAILY_TOKEN_LIMIT = int(os.getenv("GROQ_DAILY_TOKEN_LIMIT", "300000"))
+# On a 429 we sleep at most this long inside the request before giving up and telling the browser to retry.
+GROQ_MAX_WAIT_SECONDS = int(os.getenv("GROQ_MAX_WAIT_SECONDS", "8"))
+# Most resumes one upload batch may contain (the UI enforces the same cap).
+MAX_BULK_FILES = int(os.getenv("MAX_BULK_FILES", "25"))
 
 # --------------------------------------------------------------------------
 # Encryption key for the hidden candidate identity (name, email, ...)

@@ -22,7 +22,7 @@ import { can } from "@/lib/roles";
 // The four steps a résumé goes through (shown in the "how it works" strip).
 const STEPS = [
   { title: "Hide identity", text: "Name, email, phone, university and pronouns are removed and locked away." },
-  { title: "Find evidence", text: "Codestral quotes the résumé sentence that proves each skill on your rubric." },
+  { title: "Find evidence", text: "The AI quotes the résumé sentence that proves each skill on your rubric." },
   { title: "Verify quotes", text: "Python checks every quote exists word for word. Invented claims earn nothing." },
   { title: "You decide", text: "Python adds up the score. You shortlist or archive with a reason; revealing identity is logged." },
 ];

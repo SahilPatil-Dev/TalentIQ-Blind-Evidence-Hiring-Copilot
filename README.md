@@ -24,14 +24,14 @@ TalentIQ helps a hiring team screen résumés **without seeing who the candidate
 
 ## Tech
 
-Django 5 + Django REST Framework · LangGraph · Mistral Codestral · PostgreSQL (SQLite locally) · Fernet encryption (`cryptography`) · PyMuPDF · Next.js 15 + React 19 + TypeScript · Render (API) · Vercel (website) · GitHub Actions CI
+Django 5 + Django REST Framework · LangGraph · Groq (free Llama models) · PostgreSQL (SQLite locally) · Fernet encryption (`cryptography`) · PyMuPDF · Next.js 15 + React 19 + TypeScript · Render (API) · Vercel (website) · GitHub Actions CI
 
 ## Run it locally
 
 Needs Python 3.11+ and Node 20+.
 
 ```bash
-cp .env.example .env          # add MISTRAL_API_KEY (optional: works offline without it)
+cp .env.example .env          # add GROQ_API_KEY (free at console.groq.com) (optional: works offline without it)
 
 # backend -> http://localhost:8000
 cd backend
@@ -53,10 +53,10 @@ Tests: `cd backend && python manage.py test evaluations`
 
 ## Deploy
 
-- **API on Render:** New → Blueprint → pick this repo (`render.yaml`). Set `MISTRAL_API_KEY`, `DATABASE_URL`, `KEY_ENCRYPTION_KEY` and `CORS_ALLOWED_ORIGINS` (your Vercel URL).
+- **API on Render:** New → Blueprint → pick this repo (`render.yaml`). Set `GROQ_API_KEY`, `DATABASE_URL`, `KEY_ENCRYPTION_KEY` and `CORS_ALLOWED_ORIGINS` (your Vercel URL).
 - **Website on Vercel:** import the repo, set Root Directory to `frontend`, set `NEXT_PUBLIC_API_URL` to your Render URL.
 - Generate the master key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
 
 ## Before real hiring
 
-Software can't do these for you: a data protection impact assessment, telling candidates an automated tool is used, data processing agreements with Mistral, Render and Vercel, and an independent bias audit where the law requires one. Redaction is pattern-based and misses some details (the Fairness page lists them). Demo résumés are fictional; don't upload real candidate data to a public demo.
+Software can't do these for you: a data protection impact assessment, telling candidates an automated tool is used, data processing agreements with Groq, Render and Vercel, and an independent bias audit where the law requires one. Redaction is pattern-based and misses some details (the Fairness page lists them). Demo résumés are fictional; don't upload real candidate data to a public demo.

@@ -60,6 +60,8 @@ class JobRoleSerializer(serializers.ModelSerializer):
 class CandidateApplicationSerializer(serializers.ModelSerializer):
     # An anonymous label such as "Candidate 0007" instead of a real name.
     candidate_label = serializers.SerializerMethodField()
+    # "ai" when Groq found the evidence, "local" when keyword matching did.
+    scoring_method = serializers.SerializerMethodField()
 
     class Meta:
         model = CandidateApplication
@@ -72,12 +74,17 @@ class CandidateApplicationSerializer(serializers.ModelSerializer):
             "interview_questions",
             "status",
             "workflow_trace",
+            "scoring_method",
             "created_at",
             "decided_at",
             "decision_reason",
             "legal_hold",
         ]
         read_only_fields = fields
+
+    def get_scoring_method(self, application):
+        trace = " ".join(application.workflow_trace or [])
+        return "ai" if "(Groq)" in trace else "local"
 
     def get_candidate_label(self, application):
         return f"Candidate {application.pk:04d}"

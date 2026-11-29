@@ -4,7 +4,7 @@ the dashboard isn't empty on first launch. It is safe to run many times: it
 skips anything that already exists.
 
 It always uses the local keyword matcher (use_ai=False), so starting the server
-never spends Mistral credits.
+never spends AI credits.
 """
 from django.core.management.base import BaseCommand
 

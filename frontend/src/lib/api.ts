@@ -34,6 +34,7 @@ export interface Candidate {
   interview_questions: string[];
   status: Status;
   workflow_trace: string[]; // steps the AI flow went through
+  scoring_method: "ai" | "local"; // who found the evidence: the AI model or local keyword matching
   created_at: string;
   decided_at: string | null;
   decision_reason: string;
@@ -125,6 +126,27 @@ export interface ComplianceReport {
   counts: Record<"pass" | "warn" | "fail" | "manual", number>;
   checks: ComplianceCheck[];
   disclaimer: string;
+}
+
+/** Today's free-AI budget, so the upload box can show what is left. */
+export interface AiStatus {
+  enabled: boolean;
+  model: string | null;
+  exhausted: boolean;
+  calls_today: number;
+  call_limit: number;
+  tokens_today: number;
+  token_limit: number;
+  max_bulk_files: number;
+  max_file_mb: number;
+}
+
+/** The AI provider's per-minute limit was hit: wait `retryAfter` seconds and try again. */
+export class RateLimitError extends Error {
+  constructor(message: string, public retryAfter: number) {
+    super(message);
+    this.name = "RateLimitError";
+  }
 }
 
 /** A position you are hiring for. */
@@ -230,6 +252,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       Object.entries(body ?? {})
         .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`)
         .join("; ");
+    if (response.status === 429) {
+      const wait = Number(body?.retry_after ?? response.headers.get("Retry-After") ?? 30);
+      throw new RateLimitError(detail || "Too many requests.", Number.isFinite(wait) && wait > 0 ? wait : 30);
+    }
     throw new Error(detail || `Request failed (${response.status}).`);
   }
   return response.json() as Promise<T>;
@@ -257,11 +283,14 @@ export const api = {
   getApplication: (id: string) => request<CandidateDetail>(`/applications/${id}/`),
 
   /** Upload a résumé file. The backend redacts + evaluates it before answering. */
-  uploadResume: (jobId: string, file: File) => {
+  uploadResume: (jobId: string, file: File, signal?: AbortSignal) => {
     const form = new FormData();
     form.append("resume", file);
-    return request<Candidate>(`/jobs/${jobId}/applications/`, { method: "POST", body: form });
+    return request<Candidate>(`/jobs/${jobId}/applications/`, { method: "POST", body: form, signal });
   },
+
+  /** How much of today's free AI budget is used (never includes the API key). */
+  aiStatus: () => request<AiStatus>("/ai/status/"),
 
   /** The human decision. A written reason is required (kept in the audit log). */
   decide: (id: number, decision: "shortlist" | "reject", reason: string) =>
