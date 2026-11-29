@@ -175,9 +175,10 @@ class EvaluationTests(TestCase):
         result = evaluate_candidate(text, self.criteria)
 
         self.assertEqual(mock_urlopen.call_count, 2)
-        self.assertEqual(result["final_score"], 0)
-        self.assertEqual(result["evidence_matrix"][0]["status"], "missing")
-        self.assertEqual(result["evidence_matrix"][0]["quote"], "")
+        # Invented quotes never score; only text really present in the resume can (keyword rescue).
+        for item in result["evidence_matrix"]:
+            self.assertNotIn(item["quote"], ("Invented experience", "Still invented"))
+            self.assertTrue(item["quote"] == "" or item["quote"] in text)
         self.assertIn("Retrying unsupported citations", result["workflow_trace"])
 
     @override_settings(

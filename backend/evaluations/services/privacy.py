@@ -101,8 +101,6 @@ def _header_name(lines):
         seen += 1
         if seen > HEADER_LINES:
             break
-        if EMAIL_RE.search(stripped) and len(stripped) > 60:
-            continue
         for segment in re.split(r"\s*[|\u2022\u00b7\u2013\u2014/]\s*|\s+-\s+|\s{3,}", stripped):
             if re.search(r"[\d@:/]", segment):
                 continue
