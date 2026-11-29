@@ -26,6 +26,7 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
+from django.conf import settings
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -37,7 +38,8 @@ from .models import AuditLog, CandidateApplication, EncryptionKey, JobRole
 from .serializers import CandidateApplicationSerializer, JobRoleSerializer
 from .services.evaluator import evaluate_candidate
 from .services.audit import log_event
-from .services.mistral import MistralAPIError
+from .services.llm import AIRateLimited, AIServiceError
+from .services import usage
 from .services.privacy import decrypt_pii, encrypt_pii, redact_resume
 
 MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB upload limit
@@ -82,7 +84,7 @@ def read_resume_text(request):
                 document = pymupdf.open(stream=uploaded_file.read(), filetype="pdf")
             except (pymupdf.FileDataError, RuntimeError):
                 raise BadRequest("The uploaded PDF could not be read.")
-            text = "\n".join(page.get_text() for page in document)
+            text = "\n".join(page.get_text(sort=True) for page in document)
             document.close()
         elif name.endswith((".txt", ".md")):
             text = uploaded_file.read().decode("utf-8", errors="replace")
@@ -147,13 +149,22 @@ def upload_application(request, job_id):
     resume_text = read_resume_text(request)
 
     # Step 1: hide identity. `pii` holds the removed details (name, email...).
-    redacted_text, pii = redact_resume(resume_text)
+    # The file name ("Jane_Doe_CV.pdf") is a last-resort hint for the name.
+    uploaded = request.FILES.get("resume")
+    redacted_text, pii = redact_resume(resume_text, filename=uploaded.name if uploaded else "")
 
-    # Step 2: evaluate ONLY the redacted text. If Mistral fails we answer 502
-    # instead of silently guessing.
+    # Step 2: evaluate ONLY the redacted text. If the AI is rate-limited we answer
+    # 429 (with how long to wait) so the website can retry; other AI failures are 502.
     try:
         evaluation = evaluate_candidate(redacted_text, job.rubric_criteria)
-    except MistralAPIError as error:
+    except AIRateLimited as error:
+        response = Response(
+            {"detail": str(error), "retry_after": error.retry_after},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+        response["Retry-After"] = str(error.retry_after)
+        return response
+    except AIServiceError as error:
         return Response({"detail": str(error)}, status=status.HTTP_502_BAD_GATEWAY)
 
     # Step 3: save. The identity is encrypted before it touches the database.
@@ -169,6 +180,23 @@ def upload_application(request, job_id):
         CandidateApplicationSerializer(application).data,
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["GET"])
+@permission_classes([has_role(*CAN_VIEW_CANDIDATES)])
+def ai_status(request):
+    """Is AI scoring on, and how much of today's free budget is left? (never exposes the key)"""
+    snap = usage.snapshot()
+    enabled = bool(settings.GROQ_API_KEY)
+    snap.update(
+        enabled=enabled,
+        model=settings.GROQ_MODEL if enabled else None,
+        exhausted=enabled
+        and (snap["calls_today"] >= snap["call_limit"] or snap["tokens_today"] >= snap["token_limit"]),
+        max_bulk_files=settings.MAX_BULK_FILES,
+        max_file_mb=MAX_FILE_BYTES // (1024 * 1024),
+    )
+    return Response(snap)
 
 
 def _application_payload(application):

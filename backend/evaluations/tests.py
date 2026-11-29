@@ -18,7 +18,7 @@ from rest_framework.test import APIClient
 
 from .models import AuditLog, CandidateApplication, EncryptionKey, JobRole, Profile
 from .services.evaluator import calculate_score, evaluate_candidate
-from .services.mistral import MistralAPIError
+from .services.llm import AIQuotaReached, AIRateLimited, AIServiceError
 from .services.privacy import decrypt_pii, encrypt_pii, redact_resume
 
 
@@ -60,7 +60,7 @@ class PrivacyTests(TestCase):
         self.assertEqual(decrypt_pii(encrypt_pii(pii)), pii)
 
 
-@override_settings(MISTRAL_API_KEY="")  # tests must never use a real key from .env
+@override_settings(GROQ_API_KEY="")  # tests must never use a real key from .env
 class EvaluationTests(TestCase):
     """The LangGraph flow: quotes, validation, retries and scoring."""
 
@@ -97,12 +97,12 @@ class EvaluationTests(TestCase):
         self.assertTrue(all(item["status"] == "missing" for item in result["evidence_matrix"]))
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen")
-    def test_codestral_extracts_quotes_but_python_calculates_score(self, mock_urlopen):
+    @patch("evaluations.services.llm.urlopen")
+    def test_groq_extracts_quotes_but_python_calculates_score(self, mock_urlopen):
         text = "Built a Python API. Used PostgreSQL for persistence."
         response_body = {
             "choices": [
@@ -136,18 +136,18 @@ class EvaluationTests(TestCase):
         result = evaluate_candidate(text, self.criteria)
 
         self.assertEqual(result["final_score"], 100)
-        self.assertEqual(result["workflow_trace"][1], "Extracting evidence with codestral-2508")
+        self.assertEqual(result["workflow_trace"][1], "Extracting evidence with llama-3.1-8b-instant (Groq)")
         request = mock_urlopen.call_args.args[0]
         request_payload = json.loads(request.data)
-        self.assertEqual(request_payload["model"], "codestral-2508")
+        self.assertEqual(request_payload["model"], "llama-3.1-8b-instant")
         self.assertEqual(request_payload["temperature"], 0)
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen")
+    @patch("evaluations.services.llm.urlopen")
     def test_invalid_model_quotes_are_retried_and_never_award_points(self, mock_urlopen):
         text = "Built a Python API. Used PostgreSQL for persistence."
         responses = [
@@ -175,17 +175,18 @@ class EvaluationTests(TestCase):
         result = evaluate_candidate(text, self.criteria)
 
         self.assertEqual(mock_urlopen.call_count, 2)
-        self.assertEqual(result["final_score"], 0)
-        self.assertEqual(result["evidence_matrix"][0]["status"], "missing")
-        self.assertEqual(result["evidence_matrix"][0]["quote"], "")
+        # Invented quotes never score; only text really present in the resume can (keyword rescue).
+        for item in result["evidence_matrix"]:
+            self.assertNotIn(item["quote"], ("Invented experience", "Still invented"))
+            self.assertTrue(item["quote"] == "" or item["quote"] in text)
         self.assertIn("Retrying unsupported citations", result["workflow_trace"])
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen")
+    @patch("evaluations.services.llm.urlopen")
     def test_valid_quote_from_retry_can_be_scored(self, mock_urlopen):
         contents = [
             {"evidence": [{"criterion": "Python", "status": "verified", "quote": "Not in the resume"}]},
@@ -205,18 +206,18 @@ class EvaluationTests(TestCase):
         self.assertEqual(result["evidence_matrix"][0]["quote"], "Built a Python API.")
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen", side_effect=URLError("offline"))
+    @patch("evaluations.services.llm.urlopen", side_effect=URLError("offline"))
     def test_configured_model_failure_is_not_silently_replaced(self, mock_urlopen):
-        with self.assertRaises(MistralAPIError):
+        with self.assertRaises(AIServiceError):
             evaluate_candidate("Built a Python API.", self.criteria)
         mock_urlopen.assert_called_once()
 
 
-@override_settings(MISTRAL_API_KEY="")  # tests must never use a real key from .env
+@override_settings(GROQ_API_KEY="")  # tests must never use a real key from .env
 class ApplicationApiTests(TestCase):
     """The HTTP API end to end (upload -> review -> decision)."""
 
@@ -294,12 +295,12 @@ class ApplicationApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen")
-    def test_only_redacted_resume_is_sent_to_codestral(self, mock_urlopen):
+    @patch("evaluations.services.llm.urlopen")
+    def test_only_redacted_resume_is_sent_to_groq(self, mock_urlopen):
         body = {
             "choices": [
                 {
@@ -340,11 +341,11 @@ class ApplicationApiTests(TestCase):
         self.assertIn("[CANDIDATE_ID_REDACTED]", prompt["resume_text"])
 
     @override_settings(
-        MISTRAL_API_KEY="test-api-key",
-        MISTRAL_MODEL="codestral-2508",
-        MISTRAL_API_URL="https://api.mistral.ai/v1/chat/completions",
+        GROQ_API_KEY="test-api-key",
+        GROQ_MODEL="llama-3.1-8b-instant",
+        GROQ_API_URL="https://api.groq.com/openai/v1/chat/completions",
     )
-    @patch("evaluations.services.mistral.urlopen", side_effect=URLError("offline"))
+    @patch("evaluations.services.llm.urlopen", side_effect=URLError("offline"))
     def test_upstream_model_error_is_reported_without_creating_application(
         self, mock_urlopen
     ):
@@ -359,9 +360,9 @@ class ApplicationApiTests(TestCase):
         mock_urlopen.assert_called_once()
 
 
-@override_settings(MISTRAL_API_KEY="")  # tests must never use a real key from .env
+@override_settings(GROQ_API_KEY="")  # tests must never use a real key from .env
 class LocalMatcherTests(TestCase):
-    """The keyword matcher used when no Mistral key is configured."""
+    """The keyword matcher used when no AI key is configured."""
 
     def test_keywords_match_whole_words_only(self):
         # "RAG" must not match inside "storage" or "leveraged".
@@ -376,7 +377,7 @@ class LocalMatcherTests(TestCase):
         self.assertEqual(result["final_score"], 100)
 
 
-@override_settings(MISTRAL_API_KEY="")  # tests must never use a real key from .env
+@override_settings(GROQ_API_KEY="")  # tests must never use a real key from .env
 class ApiBehaviourTests(TestCase):
     """Error handling, health check, throttling and the demo seeder."""
 
@@ -471,9 +472,9 @@ class ApiBehaviourTests(TestCase):
             ]
         self.assertEqual(codes, [201, 201, 429])
 
-    @override_settings(MISTRAL_API_KEY="test-api-key")
-    @patch("evaluations.services.mistral.urlopen")
-    def test_seed_demo_is_idempotent_and_never_calls_mistral(self, mock_urlopen):
+    @override_settings(GROQ_API_KEY="test-api-key")
+    @patch("evaluations.services.llm.urlopen")
+    def test_seed_demo_is_idempotent_and_never_calls_ai(self, mock_urlopen):
         from django.core.management import call_command
 
         call_command("seed_demo", stdout=StringIO())
@@ -486,7 +487,7 @@ class ApiBehaviourTests(TestCase):
 # --------------------------------------------------------------------------
 # Accounts, roles, audit, retention, keys, fairness, compliance
 # --------------------------------------------------------------------------
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class AuthTests(TestCase):
     def setUp(self):
         from django.core.cache import cache
@@ -546,7 +547,7 @@ class AuthTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class RoleTests(TestCase):
     def setUp(self):
         self.job = JobRole.objects.create(
@@ -593,7 +594,7 @@ class RoleTests(TestCase):
         self.assertEqual(self.admin.delete(url).status_code, 409)
 
 
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class AuditTests(TestCase):
     def setUp(self):
         self.job = JobRole.objects.create(
@@ -654,7 +655,7 @@ class AuditTests(TestCase):
         self.assertIn("identity.reveal", response.content.decode())
 
 
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class RetentionTests(TestCase):
     def setUp(self):
         from datetime import timedelta
@@ -771,7 +772,7 @@ class KeyManagementTests(TestCase):
         self.assertTrue(AuditLog.objects.filter(action="key.rotate").exists())
 
 
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class FairnessTests(TestCase):
     def test_counterfactual_suite_passes_on_standard_resumes_and_reports_known_gaps(self):
         from .services import fairness
@@ -815,7 +816,7 @@ class FairnessTests(TestCase):
         self.assertEqual(recruiter.post("/api/fairness/runs/").status_code, 403)
 
 
-@override_settings(MISTRAL_API_KEY="")
+@override_settings(GROQ_API_KEY="")
 class ComplianceTests(TestCase):
     def test_report_lists_checks_and_flags_open_items(self):
         admin = client_for(make_user("admin"))
@@ -832,3 +833,140 @@ class ComplianceTests(TestCase):
 
     def test_recruiter_cannot_open_the_report(self):
         self.assertEqual(client_for(make_user("recruiter")).get("/api/compliance/").status_code, 403)
+
+
+# --------------------------------------------------------------------------
+# Name extraction, Groq limits and bulk upload
+# --------------------------------------------------------------------------
+class NameExtractionTests(TestCase):
+    def check(self, text, expected, filename=""):
+        redacted, pii = redact_resume(text, filename=filename)
+        self.assertEqual(pii.get("name"), expected, text)
+        if expected:
+            for part in expected.split():
+                self.assertNotIn(part, redacted)
+        return redacted
+
+    def test_name_on_first_line_followed_by_title_and_contacts(self):
+        redacted = self.check(
+            "Sahil Patil\nSenior Python Developer\nsahil@x.com | +91 98765 43210\nSahil built APIs.",
+            "Sahil Patil",
+        )
+        self.assertNotIn("sahil@x.com", redacted)
+
+    def test_all_caps_and_pipe_separated_header(self):
+        self.check("RAHUL KUMAR SHARMA\nSoftware Engineer", "RAHUL KUMAR SHARMA")
+        self.check("Priya Nair | Backend Engineer | priya@mail.com | linkedin.com/in/priya-nair", "Priya Nair")
+
+    def test_title_words_and_sections_are_never_taken_as_a_name(self):
+        self.assertEqual(redact_resume("Senior Python Developer\nSkills\nPython Django")[1].get("name"), None)
+        self.assertEqual(redact_resume("Curriculum Vitae\nProfessional Summary\nPython")[1].get("name"), None)
+
+    def test_honorific_credentials_and_unicode_names(self):
+        self.check("Curriculum Vitae\n\nDr. Anita D'Souza, MBA\nPune", "Anita D'Souza")
+        self.check("José García\nDeveloper", "José García")
+
+    def test_falls_back_to_email_then_filename(self):
+        self.check("Skills\nPython\nrohan.mehta@gmail.com", "Rohan Mehta")
+        self.check("Python Django\nBuilt APIs", "Aarav Singh", filename="Aarav_Singh_Resume_final.pdf")
+
+    def test_links_are_redacted(self):
+        redacted, pii = redact_resume("Jane Doe\nhttps://github.com/janedoe and linkedin.com/in/jane-doe")
+        self.assertNotIn("github.com", redacted)
+        self.assertNotIn("linkedin.com", redacted)
+        self.assertEqual(len(pii["links"]), 2)
+
+    def test_university_and_email_survive_when_they_contain_the_name(self):
+        redacted, pii = redact_resume("Name: Alex Example\nEmail: a@example.test\nExample State University")
+        self.assertEqual(pii["university"], "Example State University")
+        self.assertEqual(pii["email"], "a@example.test")
+        self.assertNotIn("xample", redacted)
+
+    def test_upload_uses_the_file_name_as_a_hint(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        client = client_for(make_user("recruiter"))
+        job = JobRole.objects.create(title="X", rubric_criteria=[{"name": "Python", "weight": 100, "keywords": ["Python"]}])
+        upload = SimpleUploadedFile("Meera_Joshi_CV.txt", b"Python developer.", content_type="text/plain")
+        with override_settings(GROQ_API_KEY=""):
+            response = client.post(f"/api/jobs/{job.pk}/applications/", {"resume": upload}, format="multipart")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(decrypt_pii(CandidateApplication.objects.get().encrypted_pii)["name"], "Meera Joshi")
+
+
+GROQ_OK = {
+    "choices": [{"message": {"content": json.dumps({"evidence": [{"criterion": "Python", "status": "verified", "quote": "Python engineer."}]})}}],
+    "usage": {"total_tokens": 321},
+}
+
+
+@override_settings(GROQ_API_KEY="test-api-key", GROQ_MODEL="llama-3.1-8b-instant")
+class GroqLimitTests(TestCase):
+    def setUp(self):
+        self.client = client_for(make_user("recruiter"))
+        self.job = JobRole.objects.create(title="X", rubric_criteria=[{"name": "Python", "weight": 100, "keywords": ["Python"]}])
+
+    def _http_error(self, code, retry_after=None):
+        from email.message import Message
+        from urllib.error import HTTPError
+
+        headers = Message()
+        if retry_after:
+            headers["retry-after"] = str(retry_after)
+        return HTTPError("https://api.groq.com", code, "err", headers, BytesIO(b'{"error":{"message":"nope"}}'))
+
+    @patch("evaluations.services.llm.urlopen")
+    def test_calls_and_tokens_are_counted(self, mock_urlopen):
+        from .models import AiUsage
+
+        mock_urlopen.side_effect = lambda *a, **k: BytesIO(json.dumps(GROQ_OK).encode())
+        self.client.post(f"/api/jobs/{self.job.pk}/applications/", {"resume_text": "Python engineer."}, format="json")
+        row = AiUsage.objects.get()
+        self.assertEqual((row.calls, row.tokens), (1, 321))
+
+    @override_settings(GROQ_DAILY_CALL_LIMIT=1)
+    @patch("evaluations.services.llm.urlopen")
+    def test_daily_budget_switches_to_local_matching_without_calling_groq(self, mock_urlopen):
+        from .models import AiUsage
+        from django.utils import timezone
+
+        AiUsage.objects.create(day=timezone.now().date(), calls=1, tokens=10)
+        response = self.client.post(f"/api/jobs/{self.job.pk}/applications/", {"resume_text": "Python engineer."}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["scoring_method"], "local")
+        self.assertTrue(any("budget" in step for step in response.data["workflow_trace"]))
+        mock_urlopen.assert_not_called()
+
+    @override_settings(GROQ_MAX_WAIT_SECONDS=0)
+    @patch("evaluations.services.llm.urlopen")
+    def test_rate_limit_returns_429_with_retry_after(self, mock_urlopen):
+        mock_urlopen.side_effect = self._http_error(429, retry_after=20)
+        response = self.client.post(f"/api/jobs/{self.job.pk}/applications/", {"resume_text": "Python engineer."}, format="json")
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data["retry_after"], 21)
+        self.assertEqual(response["Retry-After"], "21")
+        self.assertEqual(CandidateApplication.objects.count(), 0)
+
+    @override_settings(GROQ_FALLBACK_MODELS="openai/gpt-oss-20b")
+    @patch("evaluations.services.llm.urlopen")
+    def test_retired_model_falls_back_to_the_next_one(self, mock_urlopen):
+        mock_urlopen.side_effect = [self._http_error(404), BytesIO(json.dumps(GROQ_OK).encode())]
+        response = self.client.post(f"/api/jobs/{self.job.pk}/applications/", {"resume_text": "Python engineer."}, format="json")
+        self.assertEqual(response.status_code, 201)
+        used = [json.loads(c.args[0].data)["model"] for c in mock_urlopen.call_args_list]
+        self.assertEqual(used, ["llama-3.1-8b-instant", "openai/gpt-oss-20b"])
+
+    @patch("evaluations.services.llm.urlopen")
+    def test_bad_quote_is_rescued_by_keyword_matching(self, mock_urlopen):
+        bad = {"choices": [{"message": {"content": json.dumps({"evidence": [{"criterion": "Python", "status": "verified", "quote": "invented quote"}]})}}]}
+        mock_urlopen.side_effect = lambda *a, **k: BytesIO(json.dumps(bad).encode())
+        response = self.client.post(f"/api/jobs/{self.job.pk}/applications/", {"resume_text": "Python engineer."}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["evidence_matrix"][0]["quote"], "Python engineer.")
+
+    def test_ai_status_endpoint_never_exposes_the_key(self):
+        response = self.client.get("/api/ai/status/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["enabled"])
+        self.assertNotIn("test-api-key", json.dumps(response.data))
+        self.assertIn("max_bulk_files", response.data)

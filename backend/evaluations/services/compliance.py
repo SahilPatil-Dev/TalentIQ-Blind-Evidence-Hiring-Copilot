@@ -129,10 +129,10 @@ def build_report():
                    "NYC Local Law 144; EU AI Act Art. 10"))
 
     # ---- Third parties & things only people can confirm ----
-    uses_ai = bool(settings.MISTRAL_API_KEY)
+    uses_ai = bool(settings.GROQ_API_KEY)
     add(_check("third_party", "Third parties", "Data sent to the AI provider is redacted",
                "warn" if uses_ai else "pass",
-               "Redacted resume text is sent to Mistral. Sign a data processing agreement and check that "
+               "Redacted resume text is sent to Groq. Sign a data processing agreement and check that "
                "redaction covers your resume formats (see the fairness probes)." if uses_ai
                else "No external AI provider is configured.", "GDPR Art. 28, 44"))
     manual = [
@@ -140,7 +140,7 @@ def build_report():
         ("notice", "Candidates are told an automated tool scores resumes and how to ask for human review",
          "GDPR Art. 13, 22; NYC Local Law 144"),
         ("bias_audit", "Independent bias audit done and published (if hiring in NYC)", "NYC Local Law 144"),
-        ("dpa", "Data processing agreements signed with Mistral, Render and Vercel", "GDPR Art. 28"),
+        ("dpa", "Data processing agreements signed with Groq, Render and Vercel", "GDPR Art. 28"),
         ("ai_act", "EU AI Act high-risk obligations reviewed (employment use)", "EU AI Act Annex III"),
         ("dsar", "A process exists to answer candidate access and erasure requests", "GDPR Art. 15, 17"),
     ]

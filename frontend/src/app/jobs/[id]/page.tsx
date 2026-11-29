@@ -2,10 +2,9 @@
 /**
  * jobs/[id]/page.tsx ("/jobs/3") — one role and its ranked candidates.
  *
- * Flow: load the role (api.getRole). Dropping résumé files calls
- * api.uploadResume() for each file, one after another. The backend redacts and
- * evaluates each one, then we reload the list so the new candidate appears in
- * ranked position. Click a candidate to review their evidence.
+ * Flow: load the role (api.getRole). <BulkUpload> takes many résumé files at once,
+ * sends them one after another, and tells us to reload so new candidates appear
+ * in ranked position. Click a candidate to review their evidence.
  */
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -17,7 +16,7 @@ import { RubricBar } from "@/components/RubricBar";
 import { StatusPill } from "@/components/StatusPill";
 import { useToast } from "@/components/Toast";
 import { Topbar } from "@/components/Topbar";
-import { UploadZone, type UploadProgress } from "@/components/UploadZone";
+import { BulkUpload } from "@/components/BulkUpload";
 import { api, type Role, type Status } from "@/lib/api";
 import { formatDate, scoreTone } from "@/lib/format";
 import { can } from "@/lib/roles";
@@ -36,7 +35,6 @@ export default function RolePage() {
   const [role, setRole] = useState<Role | null>(null);
   const [filter, setFilter] = useState<Status | "ALL">("ALL");
   const [error, setError] = useState("");
-  const [progress, setProgress] = useState<UploadProgress | null>(null);
 
   // Load (or reload) the role and its candidates.
   const loadRole = useCallback(async () => {
@@ -51,23 +49,6 @@ export default function RolePage() {
   useEffect(() => {
     void loadRole();
   }, [loadRole]);
-
-  // Upload each chosen file in turn, showing progress and a toast per result.
-  async function uploadFiles(files: File[]) {
-    const failures: string[] = [];
-    for (let index = 0; index < files.length; index++) {
-      setProgress({ current: index + 1, total: files.length, name: files[index].name });
-      try {
-        const candidate = await api.uploadResume(params.id, files[index]);
-        toast("success", `${candidate.candidate_label} scored ${candidate.final_score}/100`);
-      } catch (reason) {
-        failures.push(`${files[index].name}: ${reason instanceof Error ? reason.message : "failed"}`);
-      }
-    }
-    setProgress(null);
-    setError(failures.join(" • "));
-    await loadRole();
-  }
 
   const applications = role?.applications ?? [];
   const visible = applications.filter((c) => filter === "ALL" || c.status === filter);
@@ -105,8 +86,8 @@ export default function RolePage() {
 
           {can.manageHiring(user?.role) && (
             <>
-              <div className="section-head"><div><h2>Add résumés</h2></div></div>
-              <UploadZone onFiles={uploadFiles} progress={progress} />
+              <div className="section-head"><div><h2>Add résumés</h2><p>Select as many as you like in one go.</p></div></div>
+              <BulkUpload jobId={params.id} onChanged={loadRole} onToast={toast} />
             </>
           )}
 

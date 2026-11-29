@@ -7,7 +7,7 @@ and each step (called a node) reads it and adds something:
         START
           |
        [extract]  find a quote in the resume for every rubric criterion
-          |       (Mistral Codestral if an API key exists, otherwise keywords)
+          |       (Groq if an API key exists and today's budget allows, otherwise keywords)
        [validate] check that every quote really appears in the resume text
           |
           +-- all quotes valid ------------------------+
@@ -28,9 +28,11 @@ import re
 from typing import TypedDict
 
 from django.conf import settings
+
 from langgraph.graph import END, START, StateGraph
 
-from .mistral import extract_evidence as extract_mistral_evidence
+from .llm import AIQuotaReached
+from .llm import extract_evidence as extract_ai_evidence
 
 
 class EvaluationState(TypedDict, total=False):
@@ -49,7 +51,7 @@ class EvaluationState(TypedDict, total=False):
 
 
 # --------------------------------------------------------------------------
-# Local keyword matcher (used when there is no Mistral key)
+# Local keyword matcher (used when there is no AI key or the daily budget is spent)
 # --------------------------------------------------------------------------
 def _sentences(text):
     """Split a resume into sentences / lines."""
@@ -123,19 +125,24 @@ def calculate_score(evidence):
 # The LangGraph steps (nodes)
 # --------------------------------------------------------------------------
 def _extract_node(state):
-    """Step 1: collect evidence, using Mistral when possible."""
-    use_ai = state.get("use_ai", True) and bool(settings.MISTRAL_API_KEY)
+    """Step 1: collect evidence, using Groq when possible."""
+    use_ai = state.get("use_ai", True) and bool(settings.GROQ_API_KEY)
 
+    evidence = None
     if use_ai:
-        evidence = extract_mistral_evidence(
-            state["resume_text"],
-            state["criteria"],
-            state.get("citation_errors"),  # on a retry, tell the AI what it got wrong
-        )
-        step = f"Extracting evidence with {settings.MISTRAL_MODEL}"
-    else:
+        try:
+            evidence = extract_ai_evidence(
+                state["resume_text"],
+                state["criteria"],
+                state.get("citation_errors"),  # on a retry, tell the AI what it got wrong
+            )
+            step = f"Extracting evidence with {settings.GROQ_MODEL} (Groq)"
+        except AIQuotaReached:
+            # Our daily budget is spent: keep working, locally, and say so.
+            step = "Daily AI budget reached - used local keyword matching instead"
+    if evidence is None:
         evidence = extract_evidence(state["resume_text"], state["criteria"])
-        step = "Extracting evidence with local keyword matching"
+        step = step if use_ai else "Extracting evidence with local keyword matching"
 
     return {
         "evidence": evidence,
@@ -180,9 +187,15 @@ def _score_node(state):
     """Step 3: drop unsupported claims, calculate the score, write questions."""
     bad_criteria = set(state.get("citation_errors", []))
 
-    # Any claim that still failed validation gets zero points.
+    # A claim that still failed validation is replaced by what the local keyword
+    # matcher can prove from the real text; if that finds nothing it scores zero.
+    rescue = (
+        {i["criterion"]: i for i in extract_evidence(state["resume_text"], state["criteria"])}
+        if bad_criteria
+        else {}
+    )
     evidence = [
-        {**item, "status": "missing", "quote": ""}
+        rescue.get(item["criterion"], {**item, "status": "missing", "quote": ""})
         if item["criterion"] in bad_criteria
         else item
         for item in state["evidence"]
@@ -239,7 +252,7 @@ def evaluate_candidate(redacted_text, criteria, use_ai=True):
     """Run the whole flow. Returns fields ready to save on CandidateApplication.
 
     use_ai=False forces the local keyword matcher (the demo seeder uses this so
-    starting the server never spends Mistral credits).
+    starting the server never spends AI credits).
     """
     result = evaluation_graph.invoke(
         {

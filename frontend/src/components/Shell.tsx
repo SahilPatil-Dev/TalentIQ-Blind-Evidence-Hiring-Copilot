@@ -8,13 +8,14 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { PUBLIC_PATHS, useAuth } from "./AuthProvider";
+import { Scene3D } from "./Scene3D";
 import { Sidebar } from "./Sidebar";
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, loading } = useAuth();
 
-  if (PUBLIC_PATHS.includes(pathname)) return <main className="auth-page">{children}</main>;
+  if (PUBLIC_PATHS.includes(pathname)) return <main className="auth-page"><Scene3D className="auth-canvas" density={80} />{children}</main>;
   // The landing page is the public home page: full width, no sidebar.
   if (pathname === "/" && !loading && !user) return <>{children}</>;
   if (loading || !user) return <main className="auth-page"><span className="spinner dark" aria-label="Loading" /></main>;
