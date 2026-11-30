@@ -483,6 +483,22 @@ class ApiBehaviourTests(TestCase):
         self.assertEqual(CandidateApplication.objects.count(), 6)
         mock_urlopen.assert_not_called()
 
+    def test_seed_demo_merges_duplicate_roles_instead_of_crashing(self):
+        from django.core.management import call_command
+
+        title = "Junior AI & Backend Engineer"
+        first = JobRole.objects.create(title=title, rubric_criteria=[])
+        second = JobRole.objects.create(title=title, rubric_criteria=[])
+        moved = CandidateApplication.objects.create(job=second, redacted_text="keep me", encrypted_pii="x")
+
+        call_command("seed_demo", stdout=StringIO())  # used to raise MultipleObjectsReturned
+
+        roles = JobRole.objects.filter(title=title)
+        self.assertEqual(roles.count(), 1)
+        self.assertEqual(roles.get().pk, first.pk)  # the oldest is kept
+        moved.refresh_from_db()
+        self.assertEqual(moved.job_id, first.pk)  # nothing was deleted with the duplicate
+
 
 # --------------------------------------------------------------------------
 # Accounts, roles, audit, retention, keys, fairness, compliance
