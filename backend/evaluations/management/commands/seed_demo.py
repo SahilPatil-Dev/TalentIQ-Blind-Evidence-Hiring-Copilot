@@ -7,6 +7,7 @@ It always uses the local keyword matcher (use_ai=False), so starting the server
 never spends AI credits.
 """
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from evaluations.models import CandidateApplication, JobRole
 from evaluations.services.evaluator import evaluate_candidate
@@ -68,21 +69,42 @@ SAMPLES = [
 ]
 
 
+DEMO_TITLE = "Junior AI & Backend Engineer"
+
+
 class Command(BaseCommand):
     help = "Create the TalentIQ sample role and six synthetic candidate applications."
 
+    def _get_or_create_role(self):
+        """Return the one demo role, merging any duplicates left by older runs.
+
+        Role titles are NOT unique (recruiters may create several roles with the same
+        title), so get_or_create() could crash with MultipleObjectsReturned. Instead we
+        keep the oldest matching role, move the applications of the others onto it, and
+        delete the empty duplicates.
+        """
+        with transaction.atomic():
+            roles = list(JobRole.objects.filter(title=DEMO_TITLE).order_by("id"))
+            if not roles:
+                return JobRole.objects.create(
+                    title=DEMO_TITLE,
+                    department="Engineering",
+                    rubric_markdown=(
+                        "Evaluate practical Python backend work, AI agent experience, "
+                        "and production-minded system design. Use only cited evidence."
+                    ),
+                    rubric_criteria=CRITERIA,
+                )
+            keeper = roles[0]
+            for duplicate in roles[1:]:
+                duplicate.applications.update(job=keeper)
+                duplicate.delete()
+            if len(roles) > 1:
+                self.stdout.write(f"Merged {len(roles) - 1} duplicate demo role(s).")
+            return keeper
+
     def handle(self, *args, **options):
-        role, _ = JobRole.objects.get_or_create(
-            title="Junior AI & Backend Engineer",
-            defaults={
-                "department": "Engineering",
-                "rubric_markdown": (
-                    "Evaluate practical Python backend work, AI agent experience, "
-                    "and production-minded system design. Use only cited evidence."
-                ),
-                "rubric_criteria": CRITERIA,
-            },
-        )
+        role = self._get_or_create_role()
 
         for name, email, phone, university, body in SAMPLES:
             # Build a fake resume, then run it through the same pipeline a real
