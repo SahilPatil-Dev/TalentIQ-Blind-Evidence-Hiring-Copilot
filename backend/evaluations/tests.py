@@ -986,3 +986,24 @@ class GroqLimitTests(TestCase):
         self.assertTrue(response.data["enabled"])
         self.assertNotIn("test-api-key", json.dumps(response.data))
         self.assertIn("max_bulk_files", response.data)
+
+
+class DatabaseUrlTests(TestCase):
+    def test_internal_render_host_becomes_external_when_region_is_set(self):
+        from talentiq.dbconfig import normalize_database_url
+
+        url = "postgresql://user:pw@dpg-abc123-a/mydb"
+        self.assertEqual(
+            normalize_database_url(url, "virginia"),
+            "postgresql://user:pw@dpg-abc123-a.virginia-postgres.render.com/mydb",
+        )
+        self.assertEqual(normalize_database_url(url, ""), url)  # no region: untouched
+        full = "postgresql://user:pw@dpg-abc123-a.oregon-postgres.render.com/mydb"
+        self.assertEqual(normalize_database_url(full, "virginia"), full)  # already external
+
+    def test_remote_hosts_require_ssl(self):
+        from talentiq.dbconfig import database_settings
+
+        config = database_settings("postgresql://u:p@dpg-abc123-a/db", "virginia")
+        self.assertEqual(config["HOST"], "dpg-abc123-a.virginia-postgres.render.com")
+        self.assertEqual(config["OPTIONS"]["sslmode"], "require")
