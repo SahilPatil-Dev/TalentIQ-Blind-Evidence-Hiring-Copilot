@@ -17,7 +17,7 @@ import hashlib
 import os
 from pathlib import Path
 
-import dj_database_url
+from .dbconfig import database_settings
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -87,11 +87,9 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # --------------------------------------------------------------------------
 # Database: PostgreSQL when DATABASE_URL is set, otherwise a local SQLite file
 # --------------------------------------------------------------------------
-_database_url = os.getenv("DATABASE_URL")
+# DATABASE_REGION: only needed when the database is in a different Render region than this service.
 DATABASES = {
-    "default": dj_database_url.parse(_database_url, conn_max_age=600)
-    if _database_url
-    else {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}
+    "default": database_settings(os.getenv("DATABASE_URL"), os.getenv("DATABASE_REGION", ""), BASE_DIR)
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
